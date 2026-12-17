@@ -15,7 +15,7 @@
   enableNode ? false,
   commandName ? "scientific-fhs",
   runScript ? "bash",
-  texliveScheme ? pkgs.texlive.combined.scheme-minimal,
+  texliveScheme ? pkgs.texliveMinimal,
   extraOutputsToInstall ? [
     "man"
     "dev"
@@ -64,9 +64,7 @@ let
   graphicalPackages =
     pkgs: with pkgs; [
       alsa-lib
-      at-spi2-atk
       at-spi2-core
-      atk
       cairo
       cups
       # customGr
@@ -79,8 +77,6 @@ let
       glfw
       glib
       glib.out
-      gtk2
-      gtk2-x11
       gtk3
       libGL
       libcap
@@ -134,14 +130,7 @@ let
       linuxPackages.nvidia_x11
     ];
 
-  quartoPackages =
-    pkgs:
-    let
-      quarto = pkgs.callPackage ./quarto.nix {
-        rWrapper = null;
-      };
-    in
-    [ quarto ];
+  quartoPackages = pkgs: [ (pkgs.quarto.override { rWrapper = null; }) ];
 
   condaPackages =
     pkgs: with pkgs; [ (callPackage ./conda.nix { installationPath = condaInstallationPath; }) ];
