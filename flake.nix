@@ -2,6 +2,7 @@
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
     jetls.url = "github:l3mon4d3/jetls-nix";
+    multiverse.url = "github:fzakaria/nixpkgs-multiverse";
   };
   outputs =
     { self, nixpkgs, ... }@inputs:
@@ -11,8 +12,13 @@
         inherit system;
         config.allowUnfree = true;
       };
+      juliaPackages = import ./julia.nix {
+        inherit (pkgs) lib;
+        multiverse = inputs.multiverse.multiverse.${system};
+      };
+      jetls = inputs.jetls.packages.${system}.jetls;
       fhs = pkgs.callPackage ./fhs.nix {
-        jetls = inputs.jetls.packages.${system}.jetls;
+        inherit juliaPackages jetls;
         enableNVIDIA = false;
         enableGraphical = true;
         juliaVersion = "1.12.5";
@@ -20,7 +26,8 @@
     in
     {
       nixosModules.default = import ./module.nix;
-      packages.x86_64-linux.scientific-fhs = fhs;
-      devShells.x86_64-linux.default = fhs.env;
+      legacyPackages.${system}.julia = juliaPackages;
+      packages.${system}.scientific-fhs = fhs;
+      devShells.${system}.default = fhs.env;
     };
 }

@@ -1,43 +1,56 @@
-{ pkgs, juliaVersion }:
+{ lib, multiverse }:
 let
-  # These are hashes of the official x86_64-linux binary archives.
-  versionShas = {
-    "1.13.0" = "sha256-iXXaYcEopeXe0+cZ6GjajIeB3reteRPTf7mb4CqBkEs=";
-    "1.12.5" = "sha256-QbhNcn5Olvvz7Z6S+hlddz0ke5CX9z+taI+LaZdYuuc=";
-    "1.12.1" = "sha256-fSrdnudO4vErXCaLwZR5TMUupED4aH+6sp22r++/abc=";
-    "1.11.6" = "sha256-6Z5S4gKdhFCXxo8jctg2GG8Os/uJep3eC9+e6SUNA9U=";
-    "1.11.1" = "sha256-zKjRPcRQfk9ioSkyIpMxPuV08wDU3559swt7QcX4qPM=";
-    "1.11.0-rc1" = "sha256-2dfKgQhxhau7ijdcQfc03upuomrvLcQNmUZ/jFx8yNY=";
-    "1.10.4" = "sha256-/pJCWOVdB0QQsTQZXPa4XL6PMH/NBaT90j+JRMWUGnA=";
-    "1.10.1" = "sha256-/pJCWOVdB0QQsTQZXPa4XL6PMH/NBaT90j+JRMWUGnA=";
-    "1.10.0" = "sha256-pymCB/cvKyeyqxzjkqbqN6+9H77g8fjRkLBU3KuoeP4=";
-    "1.10.0-beta2" = "sha256-8aF/WlKYDBZ0Fsvk7aFEGdgY87dphUARVKOlZ4edZHc=";
-    "1.10.0-beta1" = "sha256-zaOKLdWw7GBcwH/6RO/T6f4QctsmUllT0eJPtDLgv08=";
-    "1.9.3" = "sha256-12ZwzJuj4P1MFUXdPQAmnAaUl2oRdjEnlevOFpLTI9E=";
-    "1.9.2" = "sha256-TC15n0Qtf+cYgnsZ2iusty6gQbnOVfJO7nsTE/V8Q4M=";
-    "1.9.0" = "sha256-AMYURm75gJwusjSA440ZaixXf/8nMMT4PRNbkT1HM1k=";
-    "1.8.3" = "sha256-M8Owk1b/qiXTMxw2RrHy1LCZROj5P8uZSVeAG4u/WKk=";
-    "1.7.2" = "sha256-p1JEck87LeDnJJyGH79kB4JXwW+0IDvnjxz03VlzupU=";
-    "1.6.7" = "sha256-bEUi1ZXky80AFXrEWKcviuwBdXBT0gc/mdqjnkQrKjY=";
+  # Stable Julia releases are selected by exact version, not by the default
+  # julia-bin alias (which moves between release series).
+  seriesAttrs = {
+    "1.10" = "julia_110-bin";
+    "1.11" = "julia_111-bin";
+    "1.12" = "julia_112-bin";
+    "1.13" = "julia_113-bin";
   };
+  stableVersionsOf = attr:
+    builtins.filter (v: builtins.match "[0-9]+\\.[0-9]+\\.[0-9]+" v != null) (multiverse.versionsOf attr);
+  indexed = lib.concatMapAttrs (
+    _: attr: lib.genAttrs (stableVersionsOf attr) (version: multiverse.versions.${attr}.${version})
+  ) seriesAttrs;
 
-  baseJulia = pkgs.callPackage (import
-    (pkgs.path + "/pkgs/development/compilers/julia/generic-bin.nix")
-    {
-      version = juliaVersion;
-      sha256.x86_64-linux = versionShas.${juliaVersion};
-    }
-  ) { };
-
-  julia = baseJulia.overrideAttrs (old: {
-    passthru = (old.passthru or { }) // {
-      withPackages = pkgs.callPackage (pkgs.path + "/pkgs/development/julia-modules") { inherit julia; };
-    };
-  });
+  # Releases missing from the index. Use an official x86_64-linux binary
+  # with a pinned historical nixpkgs recipe and runtime. In particular,
+  # don't repackage pre-fix Julia releases against glibc 2.44.
+  fallbackRevisions = {
+    "1.10" = "5785b6bb5eaa";
+    "1.11" = "d0797a04b81c";
+    "1.12" = "4c1018dae018";
+    "1.13" = "23bf3288d87f";
+  };
+  # https://julialang.org/downloads/oldreleases/ and the official SHA-256 files.
+  archiveOverrides = {
+    "1.10.1" = "sha256-/pJCWOVdB0QQsTQZXPa4XL6PMH/NBaT90j+JRMWUGnA=";
+    "1.10.5" = "sha256-M0l7k8+d1l6EMQJP0dsZy/vjC9eWd1pZ1T4t+ajebcA=";
+    "1.10.6" = "sha256-i1NCnhdYXGZHaznysiedogfqDzEMVds480EL3U9qPUk=";
+    "1.10.7" = "sha256-IbLGmAaqzxkdfIGAbH2ZGL3aswx7W41CUTicOr4nQzQ=";
+    "1.10.13" = "sha256-8r+ggNsptQqb8lD2nprNz9i3xJQJ3uXlVYj5hnBvuL0=";
+    "1.11.0" = "sha256-vPgVVT/aLteRBSTIyqGJyOgZGkCnmd2LX77Q2d1riCw=";
+    "1.12.0" = "sha256-b4e4/PXvanNx6MedlIrt+guijORER8RG19gucPAVjag=";
+    "1.12.2" = "sha256-ptDDnqVzA+vP+nqNRTQpuG6yceFQx8sPWVj+ZZCbSTo=";
+    "1.13.0" = "sha256-iXXaYcEopeXe0+cZ6GjajIeB3reteRPTf7mb4CqBkEs=";
+    "1.13.5" = "sha256-PkO1EOQXTSz3EdGB7raYD4cRYiTqydjJoOwh1uyKytE=";
+  };
+  fromArchive =
+    version: sha256:
+    let
+      series = lib.versions.majorMinor version;
+      # The initial 1.13 release predates Julia's glibc 2.44 fix too.
+      revision = if version == "1.13.0" then fallbackRevisions."1.12" else fallbackRevisions.${series};
+      pkgs = multiverse.at revision;
+      recipe = import (pkgs.path + "/pkgs/development/compilers/julia/generic-bin.nix");
+      base = pkgs.callPackage (recipe { inherit version; sha256.x86_64-linux = sha256; }) { };
+      julia = base.overrideAttrs (old: {
+        passthru = (old.passthru or { }) // {
+          withPackages = pkgs.callPackage (pkgs.path + "/pkgs/development/julia-modules") { inherit julia; };
+        };
+      });
+    in
+    julia;
 in
-assert pkgs.lib.assertMsg (
-  pkgs.stdenv.hostPlatform.system == "x86_64-linux"
-) "julia.nix currently provides archive hashes only for x86_64-linux";
-assert pkgs.lib.assertMsg (builtins.hasAttr juliaVersion versionShas)
-  "No Julia archive hash configured for ${juliaVersion}";
-julia
+lib.mapAttrs fromArchive archiveOverrides // indexed

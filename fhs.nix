@@ -3,7 +3,10 @@
   pkgs,
   jetls,
   enableJulia ? true,
+  juliaPackages,
   juliaVersion ? "1.10.1",
+  # The pinned JETLS only supports Julia 1.12.2 through 1.13.x.
+  enableJetls ? lib.versionAtLeast juliaVersion "1.12.2" && lib.versionOlder juliaVersion "1.14",
   enableConda ? false,
   enablePython ? false,
   enableQuarto ? true,
@@ -158,13 +161,9 @@ let
     ++ optionals enableGraphical (graphicalPackages pkgs)
     ++ optionals enableJulia (
       let
-        julia = pkgs.callPackage ./julia.nix { juliaVersion = juliaVersion; };
-        resolvedJetls = jetls.override { inherit julia; };
+        julia = juliaPackages.${juliaVersion} or (throw "Unsupported Julia release: ${juliaVersion}");
       in
-      [
-        julia
-        resolvedJetls
-      ]
+      [ julia ] ++ optional enableJetls (jetls.override { inherit julia; })
     )
     ++ optionals enableQuarto (quartoPackages pkgs)
     ++ optionals enableConda (condaPackages pkgs)
